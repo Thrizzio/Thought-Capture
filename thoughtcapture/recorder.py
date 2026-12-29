@@ -48,6 +48,23 @@ def find_input_device(sd_module: Any = None) -> int:
     )
 
 
+def list_input_devices(sd_module: Any = None) -> list[tuple[int, str]]:
+    """Return ``(index, name)`` for every device that can capture audio."""
+    module = sd_module if sd_module is not None else sd
+    try:
+        devices = module.query_devices()
+    except Exception:
+        return []
+    result: list[tuple[int, str]] = []
+    for index, device in enumerate(devices):
+        if device.get("max_input_channels", 0) > 0:
+            raw_name = str(device.get("name") or f"Input device {index}")
+            # Some Windows device names contain newlines; keep menu rows single-line.
+            name = " ".join(raw_name.split())
+            result.append((index, name))
+    return result
+
+
 class SoundDeviceRecorder:
     """Captures mono float32 audio from the default input device into memory."""
 

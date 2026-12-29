@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, config
+from .audio import cleanup_orphaned_audio
 from .formatter import OllamaFormatter
 from .notes import NoteStore
 from .pipeline import is_empty_audio, process_recording
@@ -171,6 +172,10 @@ def run_cli(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    try:
+        cleanup_orphaned_audio()
+    except Exception:
+        pass
     recorder = SoundDeviceRecorder()
     transcriber = FasterWhisperTranscriber(language=args.language)
     formatter = OllamaFormatter()

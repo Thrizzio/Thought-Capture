@@ -1,9 +1,17 @@
+import os
+import time
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from thoughtcapture.audio import read_wav, temporary_wav, write_wav
+from thoughtcapture.audio import (
+    cleanup_orphaned_audio,
+    read_wav,
+    temporary_wav,
+    write_wav,
+)
 
 
 def test_write_wav_round_trip():
@@ -72,3 +80,60 @@ def test_temporary_wav_defaults_to_system_temp(monkeypatch, tmp_path):
         assert path.suffix == ".wav"
         assert path.exists()
     assert not path.exists()
+
+
+def _aged_file(path: Path, age_seconds: float) -> Path:
+    path.write_bytes(b"RIFF-fake")
+    stamp = time.time() - age_seconds
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def test_cleanup_orphaned_audio_removes_only_stale_thoughtcapture_wavs(tmp_path):
+    stale_a = _aged_file(tmp_path / "thoughtcapture-crashed123.wav", 7200)
+    stale_b = _aged_file(tmp_path / "thoughtcapture-old.wav", 3601)
+    fresh = _aged_file(tmp_path / "thoughtcapture-active.wav", 60)
+    other_audio = _aged_file(tmp_path / "meeting-notes.wav", 99999)
+    other_ext = _aged_file(tmp_path / "thoughtcapture-old.txt", 99999)
+    not_a_file = tmp_path / "thoughtcapture-dir.wav"
+    not_a_file.mkdir()
+
+    removed = cleanup_orphaned_audio(tmp_path, max_age_seconds=3600, now=time.time())
+
+    assert sorted(p.name for p in removed) == sorted([stale_a.name, stale_b.name])
+    assert not stale_a.exists() and not stale_b.exists()
+    assert fresh.exists()  # possibly active transcription: untouched
+    assert other_audio.exists()  # not ours: untouched
+    assert other_ext.exists()  # wrong extension: untouched
+    assert not_a_file.is_dir()  # directories are skipped
+
+
+def test_cleanup_orphaned_audio_handles_missing_directory(tmp_path):
+    assert cleanup_orphaned_audio(tmp_path / "missing", now=time.time()) == []
+
+
+def test_cleanup_orphaned_audio_respects_age_boundary(tmp_path):
+    old = _aged_file(tmp_path / "thoughtcapture-old.wav", 100)
+    fresh = _aged_file(tmp_path / "thoughtcapture-fresh.wav", 50)
+    removed = cleanup_orphaned_audio(tmp_path, max_age_seconds=100, now=time.time())
+    assert removed == [old]
+    assert fresh.exists()
+
+
+def test_cleanup_orphaned_audio_ignores_files_it_cannot_delete(tmp_path, monkeypatch):
+    stale = _aged_file(tmp_path / "thoughtcapture-locked.wav", 7200)
+
+    def locked_unlink(self, *args, **kwargs):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "unlink", locked_unlink)
+    assert cleanup_orphaned_audio(tmp_path, max_age_seconds=3600, now=time.time()) == []
+    assert stale.exists()
+
+
+def test_cleanup_orphaned_audio_defaults_to_system_temp(monkeypatch, tmp_path):
+    stale = _aged_file(tmp_path / "thoughtcapture-old.wav", 7200)
+    monkeypatch.setattr("thoughtcapture.audio.tempfile.gettempdir", lambda: str(tmp_path))
+    removed = cleanup_orphaned_audio(now=time.time())
+    assert removed == [stale]
+    assert not stale.exists()

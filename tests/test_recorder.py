@@ -3,7 +3,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from thoughtcapture.recorder import MicrophoneError, SoundDeviceRecorder, find_input_device
+from thoughtcapture.recorder import (
+    MicrophoneError,
+    SoundDeviceRecorder,
+    find_input_device,
+    list_input_devices,
+)
 
 
 class FakeStream:
@@ -162,6 +167,19 @@ def test_recorder_double_start_and_stop_without_start_are_errors():
     recorder.start()
     with pytest.raises(RuntimeError):
         recorder.start()
+
+
+def test_list_input_devices_returns_only_inputs():
+    sd = FakeSD(
+        [dev("speakers", 0), dev("  mic\r\n  a  ", 1), dev("mic b", 2)],
+        default_in=1,
+    )
+    assert list_input_devices(sd) == [(1, "mic a"), (2, "mic b")]
+
+
+def test_list_input_devices_is_empty_when_query_fails():
+    sd = FakeSD([], query_error=RuntimeError("no PortAudio"))
+    assert list_input_devices(sd) == []
 
 
 def test_recorder_abort_discards_active_recording():

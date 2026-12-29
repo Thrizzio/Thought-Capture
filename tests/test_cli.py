@@ -287,7 +287,7 @@ def test_version_flag_prints_version_and_exits(capsys):
         main(["--version"])
     assert excinfo.value.code == 0
     captured = capsys.readouterr()
-    assert __version__ == "0.1.0"
+    assert __version__ == "0.2.0"
     assert f"thoughtcapture {__version__}" in captured.out
 
 

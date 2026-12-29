@@ -9,11 +9,14 @@ from __future__ import annotations
 import contextlib
 import os
 import tempfile
+import time
 import wave
 from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
+
+from . import config
 
 
 def write_wav(path: str | os.PathLike[str], audio: np.ndarray, samplerate: int) -> None:
@@ -66,3 +69,37 @@ def temporary_wav(
     finally:
         with contextlib.suppress(FileNotFoundError):
             path.unlink()
+
+
+def cleanup_orphaned_audio(
+    directory: str | os.PathLike[str] | None = None,
+    max_age_seconds: float = config.ORPHAN_AUDIO_MAX_AGE_SECONDS,
+    now: float | None = None,
+) -> list[Path]:
+    """Best-effort removal of stale ThoughtCapture temp WAVs from crashed runs.
+
+    Only files in the temp directory named ``thoughtcapture-*.wav`` that are
+    older than ``max_age_seconds`` are touched, so an active transcription in
+    another process (or a very recent crash) is never disturbed. Errors are
+    ignored per file.
+    """
+    base = Path(directory) if directory is not None else Path(tempfile.gettempdir())
+    current = time.time() if now is None else now
+    removed: list[Path] = []
+    pattern = f"{config.ORPHAN_AUDIO_PREFIX}*{config.ORPHAN_AUDIO_SUFFIX}"
+    try:
+        candidates = list(base.glob(pattern))
+    except OSError:
+        return removed
+    for path in candidates:
+        try:
+            if not path.is_file():
+                continue
+            age = current - path.stat().st_mtime
+            if age < max_age_seconds:
+                continue
+            path.unlink()
+            removed.append(path)
+        except OSError:
+            continue
+    return removed

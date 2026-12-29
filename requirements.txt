@@ -1,5 +1,7 @@
-# ThoughtCapture v0.1 runtime dependencies (Python 3.12, Windows)
+# ThoughtCapture v0.2 runtime dependencies (Python 3.12, Windows)
 faster-whisper>=1.2.1,<2.0
 numpy>=2.0
 requests>=2.32
 sounddevice>=0.5
+PySide6-Essentials>=6.7,<7
+pynput>=1.7.7,<2
