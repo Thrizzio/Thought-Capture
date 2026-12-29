@@ -1,0 +1,43 @@
+# Python / tooling
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Secrets and local configuration
+.env
+.env.*
+
+# Recordings and other raw audio - never commit
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.oga
+*.opus
+*.webm
+*.aac
+*.aiff
+*.amr
+
+# Transcripts and personal notes - never commit
+notes/
+recordings/
+transcripts/
+*.transcript.txt
+*.transcript.md
+
+# Logs and OS clutter
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store
